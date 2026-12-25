@@ -27,16 +27,21 @@ jobs:
 
       # Keeps apt-get (used by setup-imagemagick) from hanging on a slow
       # Ubuntu mirror by switching mirrors when a download stalls.
+      # min-rate is raised from the 50K default: a mirror throttled to
+      # ~54 KB/s never counts as stalled, yet is too slow to finish
+      # setup-imagemagick's 300s apt-get timeout.
       - name: Unstick apt mirrors
-        uses: jksy/apt-install-unstuck@v0.2.0
+        uses: jksy/apt-install-unstuck@v0.4.1
+        with:
+          min-rate: 500K
 
       - name: Install ImageMagick 7
-        uses: jksy/setup-imagemagick@v2.0.0
+        uses: jksy/setup-imagemagick@v2.1.0
         with:
           version: "7.1.2-32"
 
       - name: Set up Ruby ${{ matrix.ruby }}
-        uses: ruby/setup-ruby@v1.336.0
+        uses: ruby/setup-ruby@v1.349.0
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
@@ -72,19 +77,24 @@ jobs:
 
       # Keeps apt-get (used by setup-imagemagick) from hanging on a slow
       # Ubuntu mirror by switching mirrors when a download stalls.
+      # min-rate is raised from the 50K default: a mirror throttled to
+      # ~54 KB/s never counts as stalled, yet is too slow to finish
+      # setup-imagemagick's 300s apt-get timeout.
       - name: Unstick apt mirrors
-        uses: jksy/apt-install-unstuck@v0.2.0
+        uses: jksy/apt-install-unstuck@v0.4.1
+        with:
+          min-rate: 500K
 
       # rmagick is a runtime dependency of this gem and builds a C extension
       # against ImageMagick headers, so `bundle install` needs ImageMagick
       # available even though RuboCop itself doesn't use it.
       - name: Install ImageMagick 7
-        uses: jksy/setup-imagemagick@v2.0.0
+        uses: jksy/setup-imagemagick@v2.1.0
         with:
           version: "7.1.2-32"
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.336.0
+        uses: ruby/setup-ruby@v1.349.0
         with:
           ruby-version: "3.3"
           bundler-cache: true

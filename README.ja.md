@@ -140,6 +140,64 @@ end
 
 `detach` しないと、キャッシュした画像は 1 回目のリクエストの終わりに破棄され、次のリクエストで使うと `Magick::DestroyedImageError` になります。
 
+## Rails 以外・ジョブで使う
+
+gem 自体が組み込むのは Rails のコントローラだけです。それ以外の場所では、処理の単位を自分で `RmagickTidy.scope` で包んでください。数行で書けます。アプリ側に置いておけば、各ライブラリのバージョンアップにも自分のペースで合わせられます。
+
+### Rack ミドルウェア（Sinatra / Hanami / 素の Rack など）
+
+```ruby
+class RmagickTidyMiddleware
+  def initialize(app)
+    @app = app
+  end
+
+  def call(env)
+    RmagickTidy.scope { @app.call(env) }
+  end
+end
+
+use RmagickTidyMiddleware
+```
+
+スコープはアプリから戻った時点で終わります。サーバがボディを送るより前です。`String` の `Array` や Rails・Sinatra の通常のレスポンスのように、中身ができあがっているボディなら問題ありません。streaming body や `Enumerator` のように送信中に画像を作ったり使ったりする場合は、その画像処理をボディの中に書き、ボディの中で `RmagickTidy.scope` を張ってください。アプリ側で作ってボディが後から使う画像は、その時点で解放済みです。
+
+### ActiveJob
+
+```ruby
+class ApplicationJob < ActiveJob::Base
+  around_perform do |_job, block|
+    RmagickTidy.scope do
+      block.call
+      nil
+    end
+  end
+end
+```
+
+`nil` を返すのは、`perform` の戻り値を keep しないためです。`perform` の最後が `img.write(path)` だと戻り値は `img` 自身になり、そのままだと GC まで残ってしまいます。
+
+### Sidekiq
+
+```ruby
+class RmagickTidySidekiqMiddleware
+  def call(_job, _payload, _queue)
+    RmagickTidy.scope do
+      yield
+      nil
+    end
+  end
+end
+
+Sidekiq.configure_server do |config|
+  config.server_middleware do |chain|
+    chain.add RmagickTidySidekiqMiddleware
+  end
+end
+```
+
+Sidekiq 上で動かす ActiveJob のジョブでは、上の `around_perform` とこのミドルウェアのどちらか一方で足ります。両方入れてもスコープが入れ子になるだけです。
+
 ## strict モード
 
 開発・テスト環境で「スコープ外で作られた Image」を検知したいときに使います。
@@ -151,10 +209,30 @@ end
 ```
 
 - `:off` — 何もしない（本番デフォルト）
-- `:warn` — `warn` で標準エラー出力に通知
+- `:warn` — `warn` で標準エラー出力に通知（`logger` 設定時はそちらへ出力）
 - `:raise` — `RmagickTidy::OutOfScopeError` を発生
 
-> **Configuration はスレッドセーフではありません。** `strict_mode`（および将来追加されるオプション）は **起動時に 1 回だけ**設定してください（例: Rails の initializer）。ワーカースレッドが `Magick::Image` を使い始めたあとに別スレッドから書き換える挙動は未定義です。
+`:warn` の出力先を標準エラー出力以外にしたい場合は、`warn(message)` に応答するオブジェクト（例: `Rails.logger`）を `logger` に設定します。`logger` が `nil`（デフォルト）のときは従来通り `Kernel#warn` にフォールバックします。Railtie は自動では設定しないため、Rails アプリでは initializer で明示的に指定してください。
+
+```ruby
+RmagickTidy.configure do |c|
+  c.strict_mode = :warn
+  c.logger = Rails.logger
+end
+```
+
+> **Configuration はスレッドセーフではありません。** `strict_mode`・`logger`（および将来追加されるオプション）は **起動時に 1 回だけ**設定してください（例: Rails の initializer）。ワーカースレッドが `Magick::Image` を使い始めたあとに別スレッドから書き換える挙動は未定義です。
+
+## メモリ使用量のベンチマーク
+
+[`benchmark/memory.rb`](benchmark/memory.rb) は、生成した画像の read / resize をループで繰り返し、`RmagickTidy.scope` なし・ありの 2 パターンでプロセスの RSS を記録します。
+
+```bash
+bundle exec ruby benchmark/memory.rb
+ITERATIONS=100 SIZE=4000 bundle exec ruby benchmark/memory.rb
+```
+
+デフォルト設定（50 回、3000x3000 の画像。Linux 上の Ruby 3.4 / RMagick 7.2 / ImageMagick 7.1 Q16-HDRI）では、scope なしで RSS が約 340 MB まで増え、scope ありでは約 57 MB で安定しました。具体的な数値は環境や ImageMagick のビルドによって変わります。
 
 ## 仕組み
 
@@ -168,7 +246,7 @@ end
 ## 対応バージョン
 
 - Ruby 3.3 以上
-- RMagick 2.x 〜 6.x（戻り値チェック方式のため幅広く動作）
+- RMagick 5.x 〜 7.x（CI では 6.x / 7.x でテスト）
 
 ## ライセンス
 

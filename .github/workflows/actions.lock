@@ -9,9 +9,9 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'codecov/codecov-action@v7.1.1'
-        - 'jksy/apt-install-unstuck@v0.2.0'
-        - 'jksy/setup-imagemagick@v2.0.0'
-        - 'ruby/setup-ruby@v1.336.0'
+        - 'jksy/apt-install-unstuck@v0.4.1'
+        - 'jksy/setup-imagemagick@v2.1.0'
+        - 'ruby/setup-ruby@v1.349.0'
     '.github/workflows/github-release.yml': []
     '.github/workflows/labeler.yml':
         - 'actions/labeler@v7.0.0'
@@ -47,18 +47,18 @@ dependencies:
         repo_id: 200299178
         uses:
             - 'actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd'
-    'jksy/apt-install-unstuck@v0.2.0':
-        ref: 'v0.2.0'
-        commit: 'sha1-bd510647f3fa593582319f2c1c357688e566111c'
+    'jksy/apt-install-unstuck@v0.4.1':
+        ref: 'v0.4.1'
+        commit: 'sha1-f5566567a1b21b39285575e1dbb58a01c18b4051'
         owner_id: 143718
         repo_id: 1435926565
-    'jksy/setup-imagemagick@v2.0.0':
-        ref: 'v2.0.0'
-        commit: 'sha1-0869db8fac6eba82d47402bd94cfcd2f8fb8d1c2'
+    'jksy/setup-imagemagick@v2.1.0':
+        ref: 'v2.1.0'
+        commit: 'sha1-92279ef28ee5e1f9a92bd168d4e1023935efcf1f'
         owner_id: 143718
         repo_id: 1201125953
-    'ruby/setup-ruby@v1.336.0':
-        ref: 'v1.336.0'
-        commit: 'sha1-de492cf36cbab201753d720ce4f4e336cd688c94'
+    'ruby/setup-ruby@v1.349.0':
+        ref: 'v1.349.0'
+        commit: 'sha1-d04e0ade5751d863a3a446549819cebffb0a6973'
         owner_id: 210414
         repo_id: 231208785

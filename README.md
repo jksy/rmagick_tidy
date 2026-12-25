@@ -140,6 +140,64 @@ end
 
 Without `detach`, the cached image is destroyed at the end of the first request, and the next request raises `Magick::DestroyedImageError` when it uses it.
 
+## Other frameworks and job queues
+
+The gem itself only hooks into Rails controllers. Anywhere else, wrap the unit of work in `RmagickTidy.scope` yourself. It only takes a few lines, and keeping them in your app means you control them when those libraries change.
+
+### Rack middleware (Sinatra, Hanami, plain Rack, ...)
+
+```ruby
+class RmagickTidyMiddleware
+  def initialize(app)
+    @app = app
+  end
+
+  def call(env)
+    RmagickTidy.scope { @app.call(env) }
+  end
+end
+
+use RmagickTidyMiddleware
+```
+
+The scope ends when the app returns, before the server sends the body. That is fine for bodies whose content is already built (an `Array` of strings, a Rails or Sinatra response). If a streaming body or an `Enumerator` creates or uses images while it is being sent, do that image work inside the body, in its own `RmagickTidy.scope`; images created by the app and used later by the body are already released by then.
+
+### ActiveJob
+
+```ruby
+class ApplicationJob < ActiveJob::Base
+  around_perform do |_job, block|
+    RmagickTidy.scope do
+      block.call
+      nil
+    end
+  end
+end
+```
+
+The `nil` stops the scope from keeping what `perform` returns. A `perform` that ends with `img.write(path)` returns `img` itself, which would otherwise stay alive until GC.
+
+### Sidekiq
+
+```ruby
+class RmagickTidySidekiqMiddleware
+  def call(_job, _payload, _queue)
+    RmagickTidy.scope do
+      yield
+      nil
+    end
+  end
+end
+
+Sidekiq.configure_server do |config|
+  config.server_middleware do |chain|
+    chain.add RmagickTidySidekiqMiddleware
+  end
+end
+```
+
+For ActiveJob jobs running on Sidekiq, either the `around_perform` above or this middleware is enough; using both just nests the scopes.
+
 ## Strict mode
 
 Use strict mode in development or test environments to catch images created outside of a scope.
@@ -151,13 +209,36 @@ end
 ```
 
 - `:off` — do nothing (the production default)
-- `:warn` — print a warning to stderr
+- `:warn` — print a warning to stderr (or to `logger`, if set)
 - `:raise` — raise `RmagickTidy::OutOfScopeError`
 
-> **Configuration is not thread-safe.** Set `strict_mode` (and any future
-> options) **once at boot** — for example from a Rails initializer — before any
-> worker thread starts using `Magick::Image`. Reading and writing the value
+To send `:warn` messages to a logger instead of stderr, set `logger` to any
+object that responds to `warn(message)` (e.g. `Rails.logger`). When `logger`
+is `nil` (the default), the warning falls back to `Kernel#warn`. The Railtie
+does not set it for you, so Rails apps opt in from an initializer:
+
+```ruby
+RmagickTidy.configure do |c|
+  c.strict_mode = :warn
+  c.logger = Rails.logger
+end
+```
+
+> **Configuration is not thread-safe.** Set `strict_mode` and `logger` (and
+> any future options) **once at boot** — for example from a Rails initializer —
+> before any worker thread starts using `Magick::Image`. Reading and writing the value
 > from multiple threads concurrently is undefined.
+
+## Memory benchmark
+
+[`benchmark/memory.rb`](benchmark/memory.rb) reads and resizes a generated image in a loop, once without `RmagickTidy.scope` and once with it, and prints the process RSS as it goes:
+
+```bash
+bundle exec ruby benchmark/memory.rb
+ITERATIONS=100 SIZE=4000 bundle exec ruby benchmark/memory.rb
+```
+
+With the defaults (50 iterations, 3000x3000 source; Ruby 3.4, RMagick 7.2, ImageMagick 7.1 Q16-HDRI on Linux), RSS climbed to about 340 MB without the scope and stayed at about 57 MB with it. Exact numbers depend on your platform and ImageMagick build.
 
 ## How it works
 
@@ -171,7 +252,7 @@ end
 ## Compatibility
 
 - Ruby 3.3 or newer
-- RMagick 2.x through 6.x (the return-value approach keeps the gem broadly compatible)
+- RMagick 5.x through 7.x (CI tests against 6.x and 7.x)
 
 ## License
 
