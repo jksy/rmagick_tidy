@@ -22,6 +22,7 @@ GitHub Release を作成し、マージ済み PR からリリースノートを�
 | CI | `github_actions` | labeler（`.github/**`）、Dependabot（GitHub Actions の更新） |
 
 ドキュメントだけ・CI だけの PR は labeler が付けるラベルで足りる。
+fork からの PR には labeler が動かないので、これらのラベルも手で付ける。
 どのラベルにも当たらない PR は "Other Changes" に入る。
 
 リリース前に、前回のタグ以降にマージされた PR のラベルを見直しておくとよい:
