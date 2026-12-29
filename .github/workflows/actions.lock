@@ -11,7 +11,7 @@ workflows:
         - 'codecov/codecov-action@v7.1.1'
         - 'jksy/apt-install-unstuck@v0.4.1'
         - 'jksy/setup-imagemagick@v2.1.1'
-        - 'ruby/setup-ruby@v1.349.0'
+        - 'ruby/setup-ruby@v1.353.0'
     '.github/workflows/github-release.yml': []
     '.github/workflows/labeler.yml':
         - 'actions/labeler@v7.0.0'
@@ -57,8 +57,8 @@ dependencies:
         commit: 'sha1-68ce8082510a7a3d02b59ddb5e53a4ef8fbcf402'
         owner_id: 143718
         repo_id: 1201125953
-    'ruby/setup-ruby@v1.349.0':
-        ref: 'v1.349.0'
-        commit: 'sha1-d04e0ade5751d863a3a446549819cebffb0a6973'
+    'ruby/setup-ruby@v1.353.0':
+        ref: 'v1.353.0'
+        commit: 'sha1-34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b'
         owner_id: 210414
         repo_id: 231208785
